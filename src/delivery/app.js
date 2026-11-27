@@ -10,6 +10,9 @@ import { renderIcons } from './icons.js';
 import { saveState, confirmResetData } from './data.js';
 
 const nowLabel = () => new Date().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+let lastTs = 0;
+/** Mốc thời gian tăng dần (nhiều nhật ký tạo cùng 1 mili-giây vẫn đúng thứ tự) */
+const nextTs = () => (lastTs = Math.max(Date.now(), lastTs + 1));
 function uniqueId(prefix, gen, list) {
     let id;
     do { id = prefix + gen(); } while (list.some(x => x.id === id));
@@ -777,6 +780,9 @@ function renderOrdersView() {
                         <button onclick="openOrderModal('${order.id}')" title="Sửa đơn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-amber-50 text-slate-600 hover:text-amber-600 flex items-center justify-center transition">
                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                         </button>
+                        <button onclick="deleteOrder('${order.id}')" title="Xóa đơn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
                     </div>
                 </td>
             </tr>
@@ -978,7 +984,7 @@ function submitWorkflowTransition() {
 
 function pushActivity(type, orderId, companyId, title, desc, completed = false) {
     const newAct = {
-        id: 'ACT-' + Date.now(),
+        id: uniqueId('ACT-', () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5), activities),
         type,
         orderId,
         companyId,
@@ -986,7 +992,7 @@ function pushActivity(type, orderId, companyId, title, desc, completed = false) 
         desc,
         time: nowLabel(),
         completed,
-        _ts: Date.now()
+        _ts: nextTs()
     };
     activities.unshift(newAct);
     activeActivityHighlightId = newAct.id;
@@ -1023,6 +1029,9 @@ function openOrderModal(orderId = null) {
         document.getElementById('order-date').value = o.date;
         document.getElementById('order-due-date').value = o.dueDate || '';
         document.getElementById('order-note').value = o.note || '';
+        document.getElementById('order-status').value = o.status || 'QUOTATION';
+        document.getElementById('order-invoice-number').value = o.invoiceNumber || '';
+        document.getElementById('order-invoice-date').value = o.invoiceDate || '';
         o.items.forEach(it => addOrderItemRow(it));
     } else {
         document.getElementById('order-modal-title').textContent = 'Tạo Báo giá / Đơn hàng Mới';
@@ -1031,8 +1040,12 @@ function openOrderModal(orderId = null) {
         document.getElementById('order-date').value = getTodayISO();
         document.getElementById('order-due-date').value = '';
         document.getElementById('order-note').value = '';
+        document.getElementById('order-status').value = 'QUOTATION';
+        document.getElementById('order-invoice-number').value = '';
+        document.getElementById('order-invoice-date').value = '';
         addOrderItemRow();
     }
+    onOrderStatusChange();
 
     recalcOrderModal();
     document.getElementById('order-modal').classList.remove('hidden');
@@ -1086,6 +1099,11 @@ function saveOrder() {
     const date = document.getElementById('order-date').value;
     const dueDate = document.getElementById('order-due-date').value;
     const note = document.getElementById('order-note').value.trim();
+    const status = document.getElementById('order-status').value || 'QUOTATION';
+    const invoiceNumber = document.getElementById('order-invoice-number').value.trim();
+    const invoiceDate = document.getElementById('order-invoice-date').value;
+    if (!companyId) return showToast('Vui lòng chọn công ty khách hàng!', 'error');
+    if (!date) return showToast('Vui lòng chọn ngày lập báo giá!', 'error');
 
     const items = [];
     document.querySelectorAll('#order-items-tbody .item-row').forEach(r => {
@@ -1102,10 +1120,13 @@ function saveOrder() {
     const comp = getCompany(companyId);
     if (editId) {
         const existing = orders.find(o => o.id === editId);
-        if (existing) Object.assign(existing, { companyId, date, dueDate, note, items, title: items[0].name });
+        if (existing) {
+            Object.assign(existing, { companyId, date, dueDate, note, items, title: items[0].name });
+            applyOrderStatus(existing, status, { invoiceNumber, invoiceDate });
+        }
         showToast(`Đã cập nhật đơn ${editId}`, 'success');
     } else {
-        const newId = uniqueId('DH-', () => Math.floor(2607 + Math.random() * 97000), orders);
+        const newId = orderIdForDate(date);
         const newOrder = {
             id: newId,
             companyId,
@@ -1123,15 +1144,68 @@ function saveOrder() {
             items,
             _ts: Date.now()
         };
+        applyOrderStatus(newOrder, status, { invoiceNumber, invoiceDate });
         orders.unshift(newOrder);
         const { grandTotal } = calcOrderTotals(newOrder);
-        pushActivity('QUOTE', newId, companyId, `Tạo Báo giá mới #${newId}`, `${comp.shortName} • Tổng giá trị ${formatVND(grandTotal)}`);
-        showToast(`Đã tạo báo giá ${newId}!`, 'success');
+        pushActivity('QUOTE', newId, companyId, `Tạo Báo giá mới #${newId}`, `${comp.shortName} • Tổng giá trị ${formatVND(grandTotal)}`, status !== 'QUOTATION');
+        if (status !== 'QUOTATION') pushActivity('DELIVERY', newId, companyId, `Giao hàng • Phiếu ${newOrder.deliveryNote}`, `${comp.shortName} đã nhận hàng (${formatVND(grandTotal)})`, status !== 'DELIVERED');
+        if (status === 'INVOICED' || status === 'PAID') pushActivity('INVOICE', newId, companyId, `Xuất hóa đơn VAT #${newOrder.invoiceNumber}`, `${comp.shortName} • Chốt công nợ ${formatVND(grandTotal)}`, status === 'PAID');
+        if (status === 'PAID') pushActivity('PAYMENT', newId, companyId, `Thu công nợ ${formatVND(grandTotal)}`, `${comp.shortName} đã tất toán HĐ #${newOrder.invoiceNumber}`, true);
+        showToast(`Đã tạo đơn ${newId} – ${ORDER_STATUS_LABEL[status]}!`, 'success');
     }
 
     saveState();
     closeModal('order-modal');
     refreshAll();
+}
+
+const ORDER_STATUS_LABEL = { QUOTATION: '1. Báo giá', DELIVERED: '2. Giao trước - xuất HĐ sau', INVOICED: '3. Đã xuất HĐ', PAID: '4. Đã tất toán' };
+
+/** Mã đơn = ngày lập báo giá dạng ddmmyy (vd 12/12/2026 → 121226); trùng ngày thì thêm -2, -3… */
+function orderIdForDate(iso) {
+    const [y, m, d] = (iso || getTodayISO()).split('-');
+    const base = `${d}${m}${y.slice(2)}`;
+    if (!orders.some(o => o.id === base)) return base;
+    let n = 2;
+    while (orders.some(o => o.id === `${base}-${n}`)) n++;
+    return `${base}-${n}`;
+}
+
+/** Đặt trạng thái chọn trong form và điền các thông tin đi kèm để tổng hợp sang Hóa đơn & Công nợ */
+function applyOrderStatus(o, status, { invoiceNumber = '', invoiceDate = '' } = {}) {
+    const rank = { QUOTATION: 0, DELIVERED: 1, INVOICED: 2, PAID: 3 }[status] ?? 0;
+    const { grandTotal } = calcOrderTotals(o);
+    o.status = status;
+    o.progress = [30, 65, 85, 100][rank];
+    if (rank >= 1) {
+        o.deliveryDate = o.deliveryDate || o.date;
+        o.deliveryNote = o.deliveryNote || `PXK-${o.id}`;
+    } else { o.deliveryDate = ''; o.deliveryNote = ''; }
+    if (rank >= 2) {
+        o.invoiceNumber = invoiceNumber || o.invoiceNumber || o.id;
+        o.invoiceDate = invoiceDate || o.invoiceDate || o.date;
+    } else { o.invoiceNumber = ''; o.invoiceDate = ''; }
+    if (rank === 3) o.paidAmount = grandTotal;
+    else if (rank < 2 || (Number(o.paidAmount) || 0) >= grandTotal) o.paidAmount = 0;
+}
+
+function onOrderStatusChange() {
+    const s = document.getElementById('order-status').value;
+    document.getElementById('order-invoice-row').classList.toggle('hidden', !(s === 'INVOICED' || s === 'PAID'));
+}
+
+function deleteOrder(orderId) {
+    const o = orders.find(x => x.id === orderId);
+    if (!o) return;
+    const comp = getCompany(o.companyId);
+    showConfirm(`Xóa đơn ${o.id}?`, `Đơn "${o.title}" của ${comp ? comp.name : 'khách hàng'} và các nhật ký liên quan sẽ bị xóa. Không thể hoàn tác.`, () => {
+        orders = orders.filter(x => x.id !== orderId);
+        activities = activities.filter(a => a.orderId !== orderId);
+        pushActivity('QUOTE', '', o.companyId, `Đã xóa đơn #${o.id}`, `${comp ? comp.shortName : ''} • ${o.title}`, true);
+        saveState();
+        refreshAll();
+        showToast(`Đã xóa đơn ${o.id}`, 'success');
+    });
 }
 
 // Company Modal Functions
@@ -1258,7 +1332,7 @@ function renderPrintDocument() {
 
     const titles = {
         QUOTATION: ['BẢNG BÁO GIÁ KIÊM XÁC NHẬN ĐẶT HÀNG', `Số: ${o.id}/BG • Ngày lập: ${formatDateVN(o.date)}`],
-        DELIVERY: ['BIÊN BẢN GIAO NHẬN HÀNG HÓA (GIAO TRƯỚC)', `Phiếu xuất: ${o.deliveryNote || o.id + '/PXK'} • Ngày giao: ${formatDateVN(o.deliveryDate || getTodayISO())}`],
+        DELIVERY: ['BIÊN BẢN GIAO NHẬN HÀNG HÓA', `Phiếu xuất: ${o.deliveryNote || o.id + '/PXK'} • Ngày giao: ${formatDateVN(o.deliveryDate || getTodayISO())}`],
         PAYMENT_REQ: ['GIẤY ĐỀ NGHỊ THANH TOÁN & ĐỐI CHIẾU CÔNG NỢ', `Căn cứ ĐH: ${o.id} • Số HĐ VAT: ${o.invoiceNumber || 'Chưa xuất HĐ'}`]
     };
 
@@ -1405,4 +1479,4 @@ export function setHighlightDefault() {
 export { refreshAll, showToast, showConfirm, closeModal, getCompany };
 
 // Hàm được gọi từ onclick="" trong HTML
-Object.assign(window, { addOrderItemRow, calcOrderTotals, closeModal, deleteCompany, exportCSV, filterOrdersQuick, formatCompactVND, formatDateVN, formatVND, getCompany, getFilteredActivities, getFilteredOrders, getTodayISO, onGlobalCompanyFilterChange, openActivityNoteModal, openCompanyModal, openOrderModal, openPrintPreview, openQuickPaymentModal, openWorkflowModal, populateSelects, pushActivity, recalcOrderModal, refreshAll, renderCompaniesView, renderDashboard, renderDashboardActivityLog, renderFullActivityView, renderInvoicesView, renderOrdersView, renderPrintDocument, renderSparklineInsights, renderTimelinePills, saveCompany, saveManualActivity, saveOrder, selectActivityItem, selectCompanyFilter, sendDebtReminderToast, setActivityFilter, setOrderStatusFilter, showConfirm, showToast, submitWorkflowTransition, switchTab, toggleActivityComplete });
+Object.assign(window, { addOrderItemRow, deleteOrder, onOrderStatusChange, calcOrderTotals, closeModal, deleteCompany, exportCSV, filterOrdersQuick, formatCompactVND, formatDateVN, formatVND, getCompany, getFilteredActivities, getFilteredOrders, getTodayISO, onGlobalCompanyFilterChange, openActivityNoteModal, openCompanyModal, openOrderModal, openPrintPreview, openQuickPaymentModal, openWorkflowModal, populateSelects, pushActivity, recalcOrderModal, refreshAll, renderCompaniesView, renderDashboard, renderDashboardActivityLog, renderFullActivityView, renderInvoicesView, renderOrdersView, renderPrintDocument, renderSparklineInsights, renderTimelinePills, saveCompany, saveManualActivity, saveOrder, selectActivityItem, selectCompanyFilter, sendDebtReminderToast, setActivityFilter, setOrderStatusFilter, showConfirm, showToast, submitWorkflowTransition, switchTab, toggleActivityComplete });

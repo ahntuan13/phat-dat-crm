@@ -81,7 +81,7 @@
 .no-scrollbar { scrollbar-width: none; }
 
 /* Tài khoản "Chỉ xem": ẩn các nút thêm / sửa / xoá */
-body.ro [onclick*="openOrderModal"], body.ro [onclick*="openCompanyModal"], body.ro [onclick*="deleteCompany"],
+body.ro [onclick*="openOrderModal"], body.ro [onclick*="openCompanyModal"], body.ro [onclick*="deleteCompany"], body.ro [onclick*="deleteOrder"],
 body.ro [onclick*="openWorkflowModal"], body.ro [onclick*="openActivityNoteModal"], body.ro [onclick*="openQuickPaymentModal"],
 body.ro [onclick*="toggleActivityComplete"] { display: none !important; }
 
