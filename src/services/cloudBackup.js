@@ -5,7 +5,7 @@
 // Rules: ai có quyền nhập liệu được TẠO bản sao lưu; không ai sửa được bản đã tạo; chỉ admin xem / khôi phục / xoá.
 import { collection, doc, getDoc, getDocs, query, orderBy, limit, writeBatch, setDoc } from 'firebase/firestore';
 import { initFirebase } from '../config/firebase.js';
-import { S, COLS } from '../data/store.js';
+import { S, COLS } from '../delivery/data.js';
 import { can } from './session.js';
 
 const CHUNK_CHARS = 300_000;   // ~900 KB tối đa với tiếng Việt (UTF-8 tới 3 byte/ký tự)
@@ -25,7 +25,7 @@ export async function listBackups() {
 export async function createBackup({ auto = false, note = '' } = {}) {
   const { db, auth } = fb();
   const data = Object.fromEntries(COLS.map((c) => [c, S[c]]));
-  const json = JSON.stringify({ app: 'phuong-dung-crm', version: 2, exportedAt: new Date().toISOString(), data });
+  const json = JSON.stringify({ app: 'b2b-flow-giao-hang', version: 3, exportedAt: new Date().toISOString(), data });
   const chunks = [];
   for (let i = 0; i < json.length; i += CHUNK_CHARS) chunks.push(json.slice(i, i + CHUNK_CHARS));
 
@@ -61,7 +61,9 @@ export async function restoreBackup(id, onProgress = () => {}) {
   const { db } = fb();
   onProgress('Đang tải bản sao lưu…');
   const { data } = await loadBackup(id);
-  if (!data || !Array.isArray(data.customers)) throw new Error('Bản sao lưu bị lỗi');
+  if (data && Array.isArray(data.customers) && !Array.isArray(data.orders))
+    throw new Error('Đây là bản sao lưu của app cũ (Phương Dung), không khôi phục được vào app giao hàng. Có thể bấm “Tải về” để giữ file.');
+  if (!data || !Array.isArray(data.orders)) throw new Error('Bản sao lưu bị lỗi');
 
   onProgress('Đang lưu dữ liệu hiện tại (phòng khi cần quay lại)…');
   await createBackup({ note: 'Tự động trước khi khôi phục' });
@@ -99,7 +101,7 @@ export async function autoBackupIfDue() {
   const cfgRef = doc(db, 'config', 'backup');
   const last = (await getDoc(cfgRef)).data()?.lastAuto;
   let created = null;
-  const hasData = S.customers.length || S.treatments.length;
+  const hasData = S.companies.length || S.orders.length;
   if (hasData && (!last || Date.now() - new Date(last).getTime() >= AUTO_EVERY_HOURS * 3600e3)) {
     created = await createBackup({ auto: true, note: 'Sao lưu tự động hằng ngày' });
     await setDoc(cfgRef, { lastAuto: created.createdAt, by: created.createdBy });

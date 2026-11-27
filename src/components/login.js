@@ -1,8 +1,9 @@
 // Màn hình đăng nhập + Thiết lập lần đầu (tạo quản trị viên đầu tiên). Chỉ dùng ở chế độ đám mây.
 import { signInWithEmailAndPassword, sendPasswordResetEmail, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, writeBatch } from 'firebase/firestore';
-import { esc } from '../utils/format.js';
-import { LOGO } from '../assets/illustrations.js';
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOGO = '<div style="width:56px;height:56px;border-radius:999px;background:#0F172A;display:grid;place-items:center;box-shadow:0 6px 16px -2px rgba(15,23,42,.3)">'
+  + '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>';
 
 const MESSAGES = {
   'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
@@ -51,8 +52,8 @@ export function showLogin(fb, message = '', hooks = {}) {
   el.innerHTML = `
     <form class="login-card" novalidate>
       <div class="login-logo">${LOGO}</div>
-      <h1>${setup ? 'Thiết lập lần đầu' : 'Phương Dung'}</h1>
-      <p class="muted" style="margin:0 0 18px">${setup ? 'Tạo tài khoản quản trị viên đầu tiên' : 'Đăng nhập để quản lý & chăm sóc khách hàng'}</p>
+      <h1>${setup ? 'Thiết lập lần đầu' : 'B2B Flow'}</h1>
+      <p class="muted" style="margin:0 0 18px">${setup ? 'Tạo tài khoản quản trị viên đầu tiên' : 'Quản lý giao hàng, hóa đơn & công nợ'}</p>
       <label class="f">Email<input name="email" type="email" autocomplete="username" required></label>
       ${setup ? '<label class="f">Họ tên<input name="name" required></label>' : ''}
       <label class="f">Mật khẩu${setup ? ' (tối thiểu 6 ký tự)' : ''}<input name="password" type="password" autocomplete="${setup ? 'new-password' : 'current-password'}" required></label>

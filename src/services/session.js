@@ -4,7 +4,7 @@
 
 export const ROLES = {
   admin:  { label: 'Quản trị',  desc: 'Toàn quyền, quản lý tài khoản, sao lưu & khôi phục', chip: 'rose' },
-  member: { label: 'Nhân viên', desc: 'Xem và nhập liệu khách hàng, liệu trình, chăm sóc', chip: 'ok' },
+  member: { label: 'Nhân viên', desc: 'Xem và nhập liệu công ty, đơn hàng, giao hàng, hóa đơn, thu nợ', chip: 'ok' },
   viewer: { label: 'Chỉ xem',   desc: 'Chỉ xem, không sửa được dữ liệu', chip: '' },
 };
 

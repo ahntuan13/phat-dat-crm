@@ -1,5 +1,5 @@
 rules_version = '2';
-// Phương Dung CRM – dán toàn bộ nội dung này vào Firebase Console → Firestore → Rules → Publish.
+// B2B Flow (app giao hàng) – dán toàn bộ nội dung này vào Firebase Console → Firestore → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -21,15 +21,14 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // meta/init chỉ là cờ "đã thiết lập" (không chứa dữ liệu nhạy cảm) → cho đọc công khai
-    // để màn hình đăng nhập tự ẩn nút "Thiết lập lần đầu".
+    // meta/init chỉ là cờ "đã thiết lập" → cho đọc công khai để ẩn nút "Thiết lập lần đầu".
     match /meta/{doc} {
       allow read: if doc == 'init' || signedIn();
       allow create: if signedIn() && doc == 'init' && !initialized();
     }
 
     // Sao lưu đám mây: người có quyền nhập liệu được TẠO bản sao lưu; chỉ admin xem / xoá.
-    // Không ai sửa được bản sao lưu đã tạo (không có quyền update) → lỗi app không ghi đè được bản cũ.
+    // Không ai sửa được bản sao lưu đã tạo (không có quyền update).
     match /config/backup { allow read: if active(); allow write: if canWrite(); }
     match /backups/{id} {
       allow read, delete: if isAdmin();
@@ -40,16 +39,10 @@ service cloud.firestore {
       }
     }
 
-    // Cài đặt chung (tên thẩm mỹ viện, lời chúc mẫu): chỉ admin sửa
-    match /settings/{id} { allow read: if active(); allow write: if isAdmin(); }
-
-    // Hồ sơ nhân sự: chỉ admin sửa
-    match /staff/{id} { allow read: if active(); allow write: if isAdmin(); }
-
-    // Dữ liệu nghiệp vụ: admin + nhân viên được ghi, "Chỉ xem" chỉ đọc
+    // Dữ liệu nghiệp vụ: Quản trị + Nhân viên được ghi, "Chỉ xem" chỉ đọc
     match /{col}/{id} {
-      allow read:  if active() && col in ['customers', 'medicines', 'services', 'treatments', 'careLogs', 'vouchers'];
-      allow write: if canWrite() && col in ['customers', 'medicines', 'services', 'treatments', 'careLogs', 'vouchers'];
+      allow read:  if active() && col in ['companies', 'orders', 'activities'];
+      allow write: if canWrite() && col in ['companies', 'orders', 'activities'];
     }
   }
 }
