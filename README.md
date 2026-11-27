@@ -4,7 +4,7 @@ Web app nội bộ: quản lý **công ty khách hàng**, **báo giá / đơn h�
 
 Repo này trước là app Phương Dung CRM; đã đổi sang app giao hàng nhưng **giữ nguyên** project Firebase (`phuongdung-d0f3f`), tài khoản đăng nhập, GitHub và tự deploy (GitHub Pages + Vibe Host).
 
-🔧 Developed by 3AE (chỉ dùng trong nội bộ)
+🔧 Developed by Ahn Tuan (chỉ dùng trong nội bộ)
 
 ## Chạy thử
 ```bash
