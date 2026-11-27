@@ -743,16 +743,6 @@ function renderOrdersView() {
             PAID: `<span class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">4. Đã tất toán</span>`
         };
 
-        let nextBtn = '';
-        if (order.status === 'QUOTATION') {
-            nextBtn = `<button onclick="openWorkflowModal('${order.id}', 'DELIVER')" class="px-3.5 py-1.5 rounded-full bg-[#0077FF] hover:bg-[#005ED1] text-white text-xs font-bold shadow-sm transition">Giao hàng trước</button>`;
-        } else if (order.status === 'DELIVERED') {
-            nextBtn = `<button onclick="openWorkflowModal('${order.id}', 'INVOICE')" class="px-3.5 py-1.5 rounded-full bg-[#F59E0B] hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">Xuất hóa đơn sau</button>`;
-        } else if (order.status === 'INVOICED') {
-            nextBtn = `<button onclick="openWorkflowModal('${order.id}', 'PAYMENT')" class="px-3.5 py-1.5 rounded-full bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition">Thu tiền công nợ</button>`;
-        } else {
-            nextBtn = `<span class="text-xs font-bold text-emerald-600">Hoàn tất 100%</span>`;
-        }
 
         return `
             <tr class="hover:bg-slate-50/90 transition">
@@ -761,8 +751,8 @@ function renderOrdersView() {
                     <div class="text-[11px] text-slate-400">${formatDateVN(order.date)}</div>
                 </td>
                 <td class="py-4 px-4">
-                    <div class="font-bold text-slate-800">${comp.name}</div>
-                    <div class="text-[11px] text-slate-500 truncate max-w-[230px]">${order.title}</div>
+                    <div class="font-bold text-slate-800 truncate max-w-[300px]" title="${order.title}">${order.title}</div>
+                    <div class="text-[11px] text-slate-500">${comp.name}</div>
                 </td>
                 <td class="py-4 px-4 text-xs space-y-0.5">
                     <div class="text-slate-600">Giao kho: <b>${order.deliveryNote || 'Chưa giao'}</b></div>
@@ -773,7 +763,6 @@ function renderOrdersView() {
                 <td class="py-4 px-4">${statusPills[order.status]}</td>
                 <td class="py-4 px-4 text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                        ${nextBtn}
                         <button onclick="openPrintPreview('${order.id}')" title="In chứng từ A4" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-[#0077FF] flex items-center justify-center transition">
                             <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                         </button>

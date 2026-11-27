@@ -451,7 +451,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h2 class="text-xl font-bold text-slate-900">Quản lý Báo giá & Quy trình Giao hàng - Hóa đơn</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Bấm nút chuyển bước trên từng đơn để cập nhật: Báo giá &rarr; Giao hàng trước &rarr; Xuất hóa đơn sau &rarr; Thu nợ</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Đổi trạng thái bằng nút Sửa trên từng đơn: Báo giá &rarr; Giao trước &rarr; Xuất hóa đơn &rarr; Tất toán</p>
                     </div>
                     <button onclick="openOrderModal()" class="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0077FF] hover:bg-[#005ED1] text-white text-xs font-semibold shadow-pill transition">
                         <i data-lucide="plus" class="w-4 h-4"></i>
@@ -481,12 +481,12 @@
                         <thead>
                             <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                                 <th class="py-3.5 px-4">Mã Đơn / Ngày</th>
-                                <th class="py-3.5 px-4">Công ty Khách hàng</th>
+                                <th class="py-3.5 px-4">Hàng hóa / Công ty Khách hàng</th>
                                 <th class="py-3.5 px-4">Chứng từ Giao & Hóa đơn</th>
                                 <th class="py-3.5 px-4 text-right">Tổng tiền (VAT)</th>
                                 <th class="py-3.5 px-4 text-right">Còn nợ</th>
                                 <th class="py-3.5 px-4">Trạng thái</th>
-                                <th class="py-3.5 px-4 text-right">Thao tác quy trình</th>
+                                <th class="py-3.5 px-4 text-right">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody id="orders-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
